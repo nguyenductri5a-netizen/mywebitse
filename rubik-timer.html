@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trí Nguyễn – Rubik Timer</title>
+<style>
+:root{--bg:#eaf4f0;--panel:#f5faf7;--text:#203b34;--muted:#617b72;--border:#cbded5;--accent:#247a60}
+*{box-sizing:border-box}
+body{margin:0;padding:22px;font-family:Arial, sans-serif;background:var(--bg);color:var(--text)}
+.app{max-width:850px;margin:auto;display:grid;gap:15px}
+header,.panel{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:22px;margin:0 0 4px}.muted{color:var(--muted);font-size:13px}
+button,select{border:1px solid var(--border);border-radius:11px;padding:10px 13px;background:white;color:var(--text);cursor:pointer;font-size:14px}
+button:hover{border-color:var(--accent)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.scramble{font:16px/1.7 monospace;min-height:54px;overflow-wrap:anywhere;margin:12px 0}
+.timer{text-align:center;padding:28px 8px 20px}
+#display{font-size:clamp(58px,13vw,100px);font-weight:600;letter-spacing:-4px;color:#111;font-variant-numeric:tabular-nums;margin:16px 0}
+#hint{min-height:20px}
+.controls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.controls button{min-width:130px}
+.tabs{display:flex;gap:8px}
+.tabs button{flex:1}
+.tabs button.active{background:#d7eee4;border-color:#70a88f;font-weight:bold}
+.hidden{display:none!important}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:white;border-radius:12px;padding:13px}
+.stat strong{display:block;font-size:25px;margin-top:6px}
+.solve{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding:9px 0}
+.solve:last-child{border:0}
+#bestFx{position:fixed;inset:0;pointer-events:none;display:none;overflow:hidden;z-index:9}
+#bestFx.show{display:block}
+#bestText{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%) scale(.2);font-size:clamp(34px,8vw,72px);font-weight:1000;letter-spacing:3px;color:#fbbf24;text-shadow:0 0 10px white,0 0 25px #f59e0b,0 0 48px #f97316;white-space:nowrap;opacity:0}
+#bestFx.show #bestText{animation:pop 2.8s ease forwards}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.2)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}25%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-65%) scale(.9)}}
+.spark{position:absolute;width:6px;height:6px;border-radius:50%;animation:fly 1.5s ease-out forwards}
+@keyframes fly{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.1)}}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:4px}
+@media(max-width:480px){body{padding:12px}.stats{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div id="bestFx"><div id="bestText">★ NEW BEST! ★</div></div>
+<main class="app">
+<header>
+ <div><h1>RUBIK TIMER</h1><div class="muted">TRÍ NGUYỄN · CHILL EDITION</div></div>
+ <div class="row"><button id="newSession">＋ Phiên mới</button><button id="clear">Xóa phiên</button></div>
+</header>
+<section class="panel">
+ <div class="row"><label for="puzzle"><b>Loại Rubik</b></label>
+ <select id="puzzle"><option>3x3</option><option>2x2</option><option>4x4</option><option>Pyraminx</option><option>Megaminx</option></select></div>
+ <div class="muted" style="margin-top:14px">CÔNG THỨC XÁO TRỘN</div>
+ <div id="scramble" class="scramble">Nhấn Xáo mới để tạo công thức.</div>
+ <div class="row" style="justify-content:flex-end"><button id="newScramble">⟳ Xáo mới</button></div>
+</section>
+<section class="panel timer">
+ <div class="row"><span id="status" class="muted">SẴN SÀNG</span><span id="sessionName" class="muted">Phiên 1</span></div>
+ <div id="display">0.000</div>
+ <div id="hint" class="muted">Nhấn giữ SPACE để sẵn sàng, thả ra để bắt đầu.</div>
+ <div class="controls"><button id="start">Bắt đầu / Dừng</button><button id="reset">Đặt lại</button></div>
+ <div class="muted" style="margin-top:14px">SPACE: bắt đầu inspection · giữ để sẵn sàng · thả để chạy · nhấn để dừng</div>
+</section>
+<nav class="tabs"><button class="active" data-tab="times">Lần giải</button><button data-tab="stats">Thống kê</button><button data-tab="settings">Cài đặt</button></nav>
+<section id="times" class="panel"><b>Các lần giải trong phiên</b><div id="solveList" style="margin-top:8px" class="muted">Chưa có lần giải nào.</div></section>
+<section id="stats" class="panel hidden">
+ <div class="stats">
+  <div class="stat"><div class="muted">SỐ LẦN GIẢI</div><strong id="count">0</strong></div>
+  <div class="stat"><div class="muted">TỔNG THỜI GIAN</div><strong id="total">0.000 s</strong></div>
+  <div class="stat"><div class="muted">NHANH NHẤT</div><strong id="best">—</strong></div>
+  <div class="stat"><div class="muted">CHẬM NHẤT</div><strong id="worst">—</strong></div>
+  <div class="stat"><div class="muted">AVERAGE OF 5</div><strong id="ao5">—</strong></div>
+  <div class="stat"><div class="muted">AVERAGE OF 12</div><strong id="ao12">—</strong></div>
+ </div>
+ <div style="margin-top:14px"><div class="muted">KỶ LỤC PHIÊN NÀY</div><strong id="pb" style="font-size:30px">—</strong></div>
+</section>
+<section id="settings" class="panel hidden">
+ <div class="row" style="margin-bottom:12px"><label for="inspection">Inspection</label><select id="inspection"><option value="15">15 giây</option><option value="0">Tắt</option></select></div>
+ <div class="row" style="margin-bottom:12px"><label for="theme">Giao diện</label><select id="theme"><option value="chill">Chill</option><option value="dark">Tối</option><option value="light">Sáng</option><option value="rainbow">Rainbow</option></select></div>
+ <div class="row"><label for="language">Ngôn ngữ</label><select id="language"><option value="vi">Tiếng Việt</option><option value="en">English (basic)</option></select></div>
+ <p class="muted">Bạn cũng có thể dùng các nút trên màn hình nếu không tiện dùng phím SPACE.</p>
+</section>
+<footer>Rubik Timer · Chúc bạn có những lần giải thật tốt!</footer>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+let solves=[],state='idle',startAt=0,inspectionEnd=0,raf=0,armed=false,session=1,sessionBest=null;
+const moves={'2x2':['R','U','F'],'3x3':['R','L','U','D','F','B'],'4x4':['R','L','U','D','F','B','Rw','Uw','Fw'],'Pyraminx':['R','L','U','B'],'Megaminx':['R','D','U','L','F']};
+function scramble(){let p=$('puzzle').value,n={'2x2':11,'3x3':20,'4x4':40,'Pyraminx':11,'Megaminx':70}[p],a=[],prev='';for(let i=0;i<n;i++){let m=moves[p][Math.floor(Math.random()*moves[p].length)];while(m===prev)m=moves[p][Math.floor(Math.random()*moves[p].length)];prev=m;a.push(m+['',"'",'2'][Math.floor(Math.random()*3)]);} $('scramble').textContent=a.join(' ');}
+function fmt(t){return (t/1000).toFixed(3)}
+function avg(n){if(solves.length<n)return '—';let a=solves.slice(-n).sort((x,y)=>x-y);a=n===5?a.slice(1,4):a.slice(1,-1);return fmt(a.reduce((x,y)=>x+y,0)/a.length)+' s'}
+function render(){
+$('count').textContent=solves.length;$('total').textContent=fmt(solves.reduce((a,b)=>a+b,0))+' s';
+$('best').textContent=solves.length?fmt(Math.min(...solves))+' s':'—';$('worst').textContent=solves.length?fmt(Math.max(...solves))+' s':'—';
+$('ao5').textContent=avg(5);$('ao12').textContent=avg(12);$('pb').textContent=sessionBest===null?'—':fmt(sessionBest)+' s';
+$('solveList').innerHTML=solves.length?solves.map((t,i)=>`<div class="solve"><span class="muted">#${i+1}</span><b>${fmt(t)} s</b><button data-del="${i}">Xóa</button></div>`).reverse().join(''):'Chưa có lần giải nào.';
+}
+function fireworks(){let fx=$('bestFx');fx.innerHTML='<div id="bestText">★ NEW BEST! ★</div>';fx.classList.remove('show');void fx.offsetWidth;fx.classList.add('show');let colors=['#facc15','#fb7185','#60a5fa','#a78bfa','#34d399','#fb923c','#e879f9'];for(let side of ['left','right'])for(let i=0;i<38;i++){let s=document.createElement('i');s.className='spark';let c=colors[Math.floor(Math.random()*colors.length)];s.style.background=c;s.style.boxShadow='0 0 9px '+c;s.style.top=(35+Math.random()*28)+'%';s.style[side]='8%';s.style.setProperty('--dx',(side==='left'?1:-1)*(Math.random()*300+50)+'px');s.style.setProperty('--dy',(Math.random()-.5)*300+'px');s.style.animationDelay=Math.random()*.35+'s';fx.appendChild(s);}setTimeout(()=>fx.classList.remove('show'),3000);}
+function show(t){$('display').textContent=fmt(t)}
+function cancel(){cancelAnimationFrame(raf)}
+function tick(){if(state==='running'){show(performance.now()-startAt);raf=requestAnimationFrame(tick)}else if(state==='inspection'){let left=Math.max(0,Math.ceil((inspectionEnd-performance.now())/1000));$('display').textContent=left;if(left===0){state='idle';$('status').textContent='HẾT INSPECTION';$('hint').textContent='Giữ SPACE để sẵn sàng rồi thả để bắt đầu.'}else raf=requestAnimationFrame(tick)}}
+function ready(){if(state!=='idle'&&state!=='inspection')return;cancel();state='armed';armed=true;$('status').textContent='SẴN SÀNG';$('display').style.color='#16a34a';$('hint').textContent='Đã sẵn sàng! Thả SPACE để bắt đầu.'}
+function start(){cancel();$('display').style.color='#111';state='running';startAt=performance.now();$('status').textContent='ĐANG GIẢI';$('hint').textContent='Nhấn SPACE để dừng và lưu kết quả.';tick()}
+function stop(){if(state!=='running')return;let t=performance.now()-startAt;cancel();state='idle';$('display').style.color='#111';show(t);let isPB=sessionBest===null||t<sessionBest;solves.push(t);if(isPB){sessionBest=t;$('status').textContent='★ NEW BEST!';$('hint').textContent='Chúc mừng! Bạn vừa lập kỷ lục mới!';fireworks()}else{$('status').textContent='ĐÃ LƯU';$('hint').textContent='Lần giải đã được lưu. Nhấn SPACE để giải tiếp.'}render();}
+function keydown(e){if(e.code!=='Space'||e.repeat||['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement.tagName))return;e.preventDefault();if(state==='running'){stop();return}if(state==='inspection'){ready();return}if(state==='idle'){if($('inspection').value==='0'){ready()}else{state='inspection';inspectionEnd=performance.now()+15000;$('status').textContent='INSPECTION';$('hint').textContent='Đang kiểm tra. Giữ SPACE để sẵn sàng.';tick()}}}
+function keyup(e){if(e.code!=='Space')return;e.preventDefault();if(state==='armed'){armed=false;start()}}
+document.addEventListener('keydown',keydown,true);document.addEventListener('keyup',keyup,true);
+$('start').onclick=()=>{if(state==='running'){stop();return}if(state==='inspection'){cancel();start();return}if(state==='idle'){if($('inspection').value==='0')start();else{state='inspection';inspectionEnd=performance.now()+15000;$('status').textContent='INSPECTION';$('hint').textContent='Đang kiểm tra. Nhấn nút lần nữa để bắt đầu.';tick()}}else if(state==='armed')start()};
+$('reset').onclick=()=>{cancel();state='idle';armed=false;show(0);$('display').style.color='#111';$('status').textContent='SẴN SÀNG';$('hint').textContent='Nhấn giữ SPACE để sẵn sàng, thả ra để bắt đầu.'};
+$('newScramble').onclick=scramble;$('puzzle').onchange=scramble;
+$('newSession').onclick=()=>{session++;solves=[];sessionBest=null;$('sessionName').textContent='Phiên '+session;render();$('reset').click()};
+$('clear').onclick=()=>{solves=[];sessionBest=null;render();$('reset').click()};
+$('solveList').addEventListener('click',e=>{let b=e.target.closest('[data-del]');if(b){let ix=Number(b.dataset.del);solves.splice(ix,1);sessionBest=solves.length?Math.min(...solves):null;render()}});
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));['times','stats','settings'].forEach(t=>$(t).classList.toggle('hidden',t!==b.dataset.tab))});
+$('theme').onchange=e=>{let themes={chill:['#eaf4f0','#f5faf7','#203b34','#617b72','#cbded5'],light:['#f2f3f5','#fff','#20252b','#65717d','#dce1e6'],dark:['#15202b','#222e3a','#f3f4f6','#aab5c2','#3b4652'],rainbow:['#f8eaff','#fff2df','#3c2854','#775c8e','#e4c9f1']};let v=themes[e.target.value];['--bg','--panel','--text','--muted','--border'].forEach((k,i)=>document.documentElement.style.setProperty(k,v[i]));document.body.style.background=v[0];document.body.style.color=v[2]};
+scramble();render();
+})();
+</script>
+</body>
+</html>
